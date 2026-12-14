@@ -397,7 +397,7 @@ func (s *Server) registration(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var v metadata
-	if decodeMetadata(r.Body, &v) != nil || v.Auth != "none" || v.Methods != nil || !v.validPublic() {
+	if decodeMetadata(r.Body, &v) != nil || v.Auth != "none" || v.Methods != nil || !v.validPublic(false) {
 		fail(w, 400, "invalid_client_metadata")
 		return
 	}

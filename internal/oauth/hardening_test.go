@@ -25,7 +25,7 @@ func (f roundTrip) RoundTrip(r *http.Request) (*http.Response, error) { return f
 func TestCIMD(t *testing.T) {
 	s := setup(t)
 	id := "https://chatgpt.com/oauth/client.json"
-	doc := fmt.Sprintf(`{"client_id":%q,"client_name":"ChatGPT","redirect_uris":[%q],"token_endpoint_auth_method":"private_key_jwt","token_endpoint_auth_methods_supported":["none","private_key_jwt"]}`, id, s.cfg.Redirects[0])
+	doc := fmt.Sprintf(`{"client_id":%q,"client_name":"ChatGPT","redirect_uris":[%q],"token_endpoint_auth_method":"private_key_jwt","token_endpoint_auth_methods_supported":["none","private_key_jwt"],"grant_types":["authorization_code","refresh_token","urn:ietf:params:oauth:grant-type:jwt-bearer"]}`, id, s.cfg.Redirects[0])
 	calls := 0
 	s.metadataHTTP.Transport = roundTrip(func(r *http.Request) (*http.Response, error) {
 		calls++
@@ -49,7 +49,7 @@ func TestCIMD(t *testing.T) {
 		t.Fatal("CIMD access")
 	}
 	original := doc
-	for _, bad := range []string{strings.Replace(original, id, "https://wrong.example", 1), strings.Replace(original, `["none","private_key_jwt"]`, `["private_key_jwt"]`, 1), original + "{}", strings.Replace(original, `"client_name":"ChatGPT"`, `"client_name":"ChatGPT","client_name":"evil"`, 1)} {
+	for _, bad := range []string{strings.Replace(original, id, "https://wrong.example", 1), strings.Replace(original, `["none","private_key_jwt"]`, `["private_key_jwt"]`, 1), strings.Replace(original, `"authorization_code",`, "", 1), original + "{}", strings.Replace(original, `"client_name":"ChatGPT"`, `"client_name":"ChatGPT","client_name":"evil"`, 1)} {
 		doc = bad
 		if _, e := s.fetchMetadata(context.Background(), id); e == nil {
 			t.Fatal("bad document accepted", bad)
@@ -68,6 +68,7 @@ func TestStrictRegistration(t *testing.T) {
 	valid := fmt.Sprintf(`{"redirect_uris":[%q],"token_endpoint_auth_method":"none"}`, s.cfg.Redirects[0])
 	for _, tc := range []struct{ body, content string }{
 		{valid + "{}", "application/json"},
+		{strings.TrimSuffix(valid, "}") + `,"grant_types":["authorization_code","urn:ietf:params:oauth:grant-type:jwt-bearer"]}`, "application/json"},
 		{strings.Replace(valid, `"none"`, `"none","token_endpoint_auth_method":"client_secret_basic"`, 1), "application/json"},
 		{strings.Replace(valid, `"none"`, `"client_secret_basic"`, 1), "application/json"},
 		{valid, "text/plain"}, {valid, "application/json-bogus"},
