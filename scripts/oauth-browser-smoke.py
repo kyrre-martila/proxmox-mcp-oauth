@@ -46,13 +46,14 @@ def main():
         env = dict(os.environ, MCP_OAUTH_ISSUER=ISSUER,
                    MCP_OAUTH_REDIRECT_URIS=CALLBACK, MCP_OAUTH_ADMIN_HASH=HASH,
                    MCP_OAUTH_STATE_DIR=state, MCP_HTTP_PORT=str(port),
+                   MCP_TRANSPORT="http",
                    MCP_AUTH_TOKEN="public-browser-fixture",
                    PROXMOX_URL="http://127.0.0.1:1",
                    PROXMOX_API_TOKEN="ci@pve!ci=public-fixture")
         # A file binding would override the public fixture.
         env.pop("MCP_OAUTH_ADMIN_HASH_FILE", None)
         server = subprocess.Popen([sys.argv[1]], env=env,
-                                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                                  stdout=subprocess.DEVNULL, stderr=None)
         try:
             for _ in range(100):
                 try:
@@ -61,7 +62,7 @@ def main():
                 except OSError:
                     pass
                 if server.poll() is not None:
-                    raise AssertionError("server exited")
+                    raise AssertionError(f"server exited with code {server.returncode}")
                 time.sleep(0.1)
             else:
                 raise AssertionError("server did not start")
