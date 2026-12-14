@@ -28,7 +28,7 @@ type metadata struct {
 	Scope     string   `json:"scope"`
 }
 
-func (v metadata) validPublic() bool {
+func (v metadata) validPublic(cimd bool) bool {
 	if len(v.Redirects) == 0 || len(v.Redirects) > 10 || len(v.Name) > 128 || (v.Scope != "" && v.Scope != "mcp") {
 		return false
 	}
@@ -41,9 +41,12 @@ func (v metadata) validPublic() bool {
 	} else if v.Auth != "none" {
 		return false
 	}
-	for _, g := range v.Grants {
-		if g != "authorization_code" && g != "refresh_token" {
-			return false
+	// CIMD advertises client capabilities; DCR requests server-specific grants.
+	if !cimd {
+		for _, g := range v.Grants {
+			if g != "authorization_code" && g != "refresh_token" {
+				return false
+			}
 		}
 	}
 	if len(v.Grants) > 0 && !contains(v.Grants, "authorization_code") {
@@ -119,7 +122,7 @@ func (s *Server) fetchMetadata(ctx context.Context, id string) (client, error) {
 		return client{}, errors.New("invalid metadata response")
 	}
 	var v metadata
-	if e = decodeMetadata(response.Body, &v); e != nil || v.ID != id || v.Name == "" || !v.validPublic() {
+	if e = decodeMetadata(response.Body, &v); e != nil || v.ID != id || v.Name == "" || !v.validPublic(true) {
 		return client{}, errors.New("invalid client metadata")
 	}
 	return client{Redirects: v.Redirects, Name: v.Name}, nil
