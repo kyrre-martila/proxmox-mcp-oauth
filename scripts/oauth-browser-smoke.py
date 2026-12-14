@@ -126,7 +126,9 @@ def main():
                                 page.wait_for_url(CALLBACK + "?**")
                             except Exception as exc:
                                 raise AssertionError(f"Callback not reached; unexpected requests: {unexpected!r}") from exc
-                            assert len(callbacks) == 1 and not violations
+                            assert len(callbacks) == 1 and not violations, (
+                                f"callback count={len(callbacks)}, CSP violations={violations!r}, "
+                                f"unexpected requests={unexpected!r}")
                             values = urllib.parse.parse_qs(urllib.parse.urlsplit(callbacks[0]).query)
                             assert values["code"] and values["state"] == ["browser"]
                             assert values["iss"] == [ISSUER]
