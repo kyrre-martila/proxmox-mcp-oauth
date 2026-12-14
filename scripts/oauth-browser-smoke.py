@@ -84,7 +84,7 @@ def main():
                     for old_policy in (True, False):
                         context = browser.new_context()
                         page = context.new_page()
-                        posts, callbacks, violations = [], [], []
+                        posts, callbacks, violations, unexpected = [], [], [], []
                         page.on("console", lambda msg: violations.append(msg.text)
                                 if "form-action" in msg.text else None)
 
@@ -95,7 +95,11 @@ def main():
                                 route.fulfill(status=200, content_type="text/html",
                                               body="<title>Callback reached</title>")
                                 return
-                            assert req.url.startswith(ISSUER + "/")
+                            if not req.url.startswith(ISSUER + "/"):
+                                # Never allow real external requests from this isolated test.
+                                unexpected.append(req.url)
+                                route.abort()
+                                return
                             parsed = urllib.parse.urlsplit(req.url)
                             path = parsed.path + ("?" + parsed.query if parsed.query else "")
                             status, headers, body = request(path, req.method, req.post_data_buffer,
@@ -118,11 +122,15 @@ def main():
                                 page.wait_for_timeout(50)
                             assert violations and not callbacks, "old CSP did not block callback"
                         else:
-                            page.wait_for_url(CALLBACK + "?**")
+                            try:
+                                page.wait_for_url(CALLBACK + "?**")
+                            except Exception as exc:
+                                raise AssertionError(f"Callback not reached; unexpected requests: {unexpected!r}") from exc
                             assert len(callbacks) == 1 and not violations
                             values = urllib.parse.parse_qs(urllib.parse.urlsplit(callbacks[0]).query)
                             assert values["code"] and values["state"] == ["browser"]
                             assert values["iss"] == [ISSUER]
+                        assert not unexpected, f"Unexpected browser requests: {unexpected!r}"
                         assert len(posts) == 1 and posts[0][0] == 303
                         assert posts[0][1]["Content-Security-Policy"] == BASE_CSP
                         context.close()
